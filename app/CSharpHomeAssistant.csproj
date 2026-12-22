@@ -21,5 +21,7 @@
     <PackageReference Include="NetDaemon.AppModel" Version="26.36.0" />
     <PackageReference Include="NetDaemon.HassModel" Version="26.36.0" />
     <PackageReference Include="NetDaemon.Runtime" Version="26.36.0" />
+    <!-- Transitive (NetDaemon.AppModel brings 18.1.0): pinned for CVE-2026-142212. -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
