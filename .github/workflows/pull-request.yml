@@ -1,0 +1,48 @@
+# Checks of every pull request: build, format/lint/types and known vulnerabilities (Trivy).
+# Actions and the Trivy image are pinned by commit or digest: a tag can be moved.
+name: Pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  back:
+    name: Back · build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Build CSharpHomeAssistant.slnx
+        run: dotnet build app/CSharpHomeAssistant.slnx --configuration Release
+
+  cve:
+    name: CVE · Trivy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      # Trivy reads the resolved NuGet graph, transitive packages included, from these generated lock files.
+      - name: Resolve the NuGet packages
+        run: |
+          dotnet restore app/CSharpHomeAssistant.slnx -p:RestorePackagesWithLockFile=true
+      - name: Scan the dependencies
+        run: >
+          docker run --rm --volume "$PWD:/src:ro" ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+          fs --scanners vuln --include-dev-deps --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1
+          --db-repository mirror.gcr.io/aquasec/trivy-db:2 --db-repository ghcr.io/aquasecurity/trivy-db:2
+          --skip-dirs '**/node_modules' --skip-version-check --no-progress /src
